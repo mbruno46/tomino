@@ -50,6 +50,7 @@ sh bootstrap.sh python3
 - Keyword lists for math symbols/commands/environments are static JSON files at `src/latex.{math,cmds,envs}.json`, loaded once at import time.
 - `AutoCompleter` (constructed once as `editor.completer`, shared across all open tabs) dispatches to per-command-type `QCompleter` subclasses (`AutoCompleterBasic` for generic `\cmd`, `AutoCompleterEnvironments` for `\begin{...}` snippets, `AutoCompleterGeneric` for `\input`/`\bibliography`/`\includegraphics`, `AutoCompleterRef`/`AutoCompleterCite` for cross-references) based on regex-matching the command name before the cursor.
 - `ref` and `cite` are dynamic `AutoCompleterMultiple` registries keyed by source filename, kept in sync by `TexFile`/`BibFile` as documents are parsed/edited so that label/citation suggestions update live as files change elsewhere in the project.
+- Completers holding project-specific keywords set the class flag `dynamic = True` (`AutoCompleterGeneric`, `AutoCompleterMultiple`); `AutoCompleter.reset()` clears every completer with that flag, so new dynamic completers must set it rather than being listed by hand.
 - Autocomplete keyword updates for files (input/bibliography/includegraphics completions) are driven by `FileBrowserTree`'s `QFileSystemModel` row insert/remove signals in `browser.py`, not by the editor itself.
 
 ### Editor (`src/editor.py`)
@@ -57,6 +58,7 @@ sh bootstrap.sh python3
 - `Editor` is a `QPlainTextEdit` subclass with a custom `NumberBar` gutter widget (paints line numbers, redraws on `updateRequest`) and a `Highlighter` (`src/highligher.py`, regex-based `QSyntaxHighlighter` for commands/brackets/comments).
 - `FileEditor` is the `QTabWidget` holding all open `Editor` tabs; it dynamically installs undo/redo/cut/copy/paste/comment wrapper methods that forward to `self.currentWidget()`, and tracks modified/unmodified state in tab labels (prefixing `* ` when dirty).
 - Indentation, commenting (`Ctrl+/`), and completer key handling (arrow keys/tab/enter get forwarded to the completer popup instead of the text edit when it's visible) all live in `Editor.keyPressEvent`.
+- External changes: each `Editor` owns a `QFileSystemWatcher` on its file, handled by `FileEditor.on_disk_change`. It compares the disk content with the buffer (so tomino's own saves and duplicate notifications are ignored), re-adds the path after atomic replaces, then asks the user to switch (`FileEditor.reload`: `setPlainText` + restore cursor line/column and scroll; undo history is reset) or keep (tab marked dirty). `close_file` disconnects the editor's signals before `deleteLater()`, since an unhandled exception in a slot aborts a PyQt6 app.
 
 ### Settings & theming (`src/settings.py`, `src/style.py`)
 

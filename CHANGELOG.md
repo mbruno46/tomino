@@ -7,9 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Detect changes to open files made outside tomino: choose to reload the new
+  version (cursor position kept) or keep the current one
 - Settings persistence (per-project `.tomino` config file, font/theme customization)
 - Find/replace in the `Finder` bar (currently only "find" is supported)
 - Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+
+### Fixed
+
+- Closed tabs are now fully released instead of lingering in memory
 
 
 ## [1.0] - 2026-07-14

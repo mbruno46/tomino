@@ -9,6 +9,9 @@ for _f in ['math', 'cmds', 'envs']:
 
 
 class Base(QCompleter):
+    # dynamic completers hold project-specific keywords and are cleared by AutoCompleter.reset()
+    dynamic = False
+
     def __init__(self, keywords):
         self.keywords = keywords
         super().__init__(self.keywords)
@@ -109,9 +112,11 @@ class AutoCompleterEnvironments(Base):
         self.insert_completion(new_text, 7 + indent + len(choice))
 
 class AutoCompleterGeneric(Base):
-    pass
+    dynamic = True
 
 class AutoCompleterMultiple(Base):
+    dynamic = True
+
     def __init__(self):
         self.kwrds = {}
         self.changed = True
@@ -273,10 +278,8 @@ class AutoCompleter:
 
 
     def reset(self):
-        self.completers['input'].clean()
-        self.completers['bibliography'].clean()
-        self.completers['includegraphics'].clean()
-        self.completers['ref'].clean()
-        self.completers['cite'].clean()
+        for c in self.completers.values():
+            if c.dynamic:
+                c.clean()
 
        
