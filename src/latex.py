@@ -37,7 +37,9 @@ class Compiler(QThread):
         p = Popen(f'cd {root}; {cmd} {file}', shell=True, stdout=PIPE, stderr=PIPE)
         stdout, stderr = p.communicate()
         print(stdout, stderr)
-        self.success.emit(False if p.wait() != 0 else True)
+        # latexmk keeps failing with "Nothing to do" after an error in a previous run
+        # (e.g. bibtex duplicate entries) although the PDF is up to date: show it
+        self.success.emit(p.wait() == 0 or b'Nothing to do' in stdout)
 
 
 
