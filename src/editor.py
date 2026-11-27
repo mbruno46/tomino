@@ -298,6 +298,21 @@ class FileEditor(QTabWidget):
         idx = self.indexOf(e)
         self.setTabText(idx, f'  {self.tabText(idx)[2:-1]} ')
 
+    def confirm_unsaved(self):
+        """True if no tab has unsaved changes, or the user chose to save them all."""
+        unsaved = [self.widget(i) for i in range(self.count()) if self.widget(i).document().isModified()]
+        if not unsaved:
+            return True
+        names = '\n'.join(os.path.basename(e.filename) for e in unsaved)
+        ans = QMessageBox.question(self, 'Unsaved changes', f'Save these files before restarting?\n\n{names}',
+                                   QMessageBox.StandardButton.SaveAll | QMessageBox.StandardButton.Cancel)
+        if ans != QMessageBox.StandardButton.SaveAll:
+            return False
+        for e in unsaved:
+            self.setCurrentWidget(e)
+            self.save_file()
+        return True
+
     def close_file(self, idx):
         w = self.widget(idx)
         self.removeTab(idx)

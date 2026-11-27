@@ -78,7 +78,15 @@ sh install-macos.sh
 
 ### Menu wiring (`src/main.py`)
 
-- Menus are declared as data (`menus` dict: label → list of `(text, shortcut, action_path)`), and `get_nested_attr` resolves dotted action paths (e.g. `'file_editor.save_file'`) against `self` at menu-build time — when adding a menu action, prefer extending this dict over writing bespoke `QAction` wiring.
+- Menus are declared as data (`menus` dict: label → list of `(text, shortcut, action_path)`, with an optional 4th field `QAction.MenuRole`, e.g. `ApplicationSpecificRole` moves an entry into the macOS app menu), and `get_nested_attr` resolves dotted action paths (e.g. `'file_editor.save_file'`) against `self` at menu-build time — when adding a menu action, prefer extending this dict over writing bespoke `QAction` wiring.
+
+### Updater (`src/updater.py`)
+
+- "Check for updates…" (`updater.check`): tomino always runs from a git checkout (the installed app contains a clone), so updating is `git pull --ff-only` on the branch the copy follows, plus `pyenv/bin/python -m pip install -r requirements.txt` only when `requirements.txt` changed. `ROOT` is the repo root derived from `__file__`.
+- `Check`/`Update` are `QThread`s that store `self.result`; `Updater.start` reads it on the thread's `finished` signal (not a custom signal emitted from `run`, so the thread object is never replaced while still running).
+- git runs with `GIT_TERMINAL_PROMPT=0` and `ssh -o BatchMode=yes` plus timeouts, so it fails instead of hanging on a password/passphrase prompt (no terminal when started from the Dock).
+- It refuses (with a message) when the copy is not a git checkout, has edits to tracked files, or has local commits. Before updating, `FileEditor.confirm_unsaved()` offers to save all modified tabs or cancel.
+- Restart: on success it sets `updater.restart_requested`, closes the window and quits; the end of `main.py` then calls `os.execv(sys.executable, [sys.executable] + sys.argv)`, so the same process (same Dock identity, log redirection, folder argument) runs the new code.
 
 ### SyncTeX (`src/synctex.py`)
 

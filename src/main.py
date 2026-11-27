@@ -15,12 +15,15 @@ from viewer import Viewer
 from browser import Browser
 from latex import Compiler
 from synctex import Synctex
+import updater
 
 menus = {
     "&File": [
         ("&Open folder...", 'Ctrl+O', 'open'),
         ('separator', '', ''),
         ("&Prefs...", 'Ctrl+P', 'settings'),
+        # optional 4th field: menu role (on macOS this one goes to the tomino app menu)
+        ("Check for &updates…", '', 'updater.check', QAction.MenuRole.ApplicationSpecificRole),
         ('separator', '', ''),
         ('&Save', 'Ctrl+S', 'file_editor.save_file'),
         ('&Recompile TeX (weak)', 'Ctrl+R', 'weak'),
@@ -125,12 +128,13 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(main)
 
+        self.updater = updater.Updater(self)
         menubar = self.menuBar()
         menubar.setNativeMenuBar(True)
         for m in menus:
             menu = menubar.addMenu(m)
 
-            for tag, shortcut, func in menus[m]:
+            for tag, shortcut, func, *role in menus[m]:
                 if tag=='separator':
                     menu.addSeparator()
                     continue
@@ -138,6 +142,8 @@ class MainWindow(QMainWindow):
                 action = QAction(tag, self)
                 action.setShortcut(shortcut)
                 action.triggered.connect(get_nested_attr(self, func))
+                if role:
+                    action.setMenuRole(role[0])
                 menu.addAction(action)
 
     def open(self):
@@ -246,4 +252,7 @@ window.show()
 pid = app.exec()
 # useful to prevent strange seg fault
 window.close()
+if updater.restart_requested:
+    # restart into the updated code, in the same process (keeps Dock identity, log, arguments)
+    os.execv(sys.executable, [sys.executable] + sys.argv)
 sys.exit(pid)

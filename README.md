@@ -53,8 +53,9 @@ The installer asks two questions:
 2. **Install the `tomino` terminal command?** You choose the folder (default `~/.local/bin`);
    then `tomino` starts the editor and `tomino path/to/folder` (or `tomino .`) opens a folder directly.
 
-Nothing needs to be downloaded by hand. Running the installer again updates an existing
-installation or switches its branch. When started from the Dock or with the `tomino` command,
+Nothing needs to be downloaded by hand. To update tomino later, use **Check for updates…** in
+the tomino menu; running the installer again also updates an existing installation, or switches
+its branch. When started from the Dock or with the `tomino` command,
 tomino's output (e.g. error messages) is written to `~/Library/Logs/tomino.log`.
 
 The installer can also be run from a downloaded copy of the repository, with `sh install-macos.sh`.
@@ -69,7 +70,9 @@ cd tomino
 ./tomino                         # optionally followed by a folder to open
 ```
 
-On first use `./tomino` offers to create the Python environment (`./pyenv`). tomino then runs
+On first use `./tomino` offers to create the Python environment (`./pyenv`). **Check for
+updates…** (File menu, or the tomino menu on macOS) works here too, as long as the copy has no
+local changes. tomino then runs
 independently of the terminal, which can be closed; its output goes to `~/Library/Logs/tomino.log`
 (macOS) or `~/.local/state/tomino.log` (Linux). `./tomino` can be linked into a folder in your
 PATH, e.g. `ln -s "$PWD/tomino" ~/.local/bin/tomino`.
