@@ -69,8 +69,10 @@ cd tomino
 ./tomino                         # optionally followed by a folder to open
 ```
 
-On first use `./tomino` offers to create the Python environment (`./pyenv`). It can be linked
-into a folder in your PATH, e.g. `ln -s "$PWD/tomino" ~/.local/bin/tomino`.
+On first use `./tomino` offers to create the Python environment (`./pyenv`). tomino then runs
+independently of the terminal, which can be closed; its output goes to `~/Library/Logs/tomino.log`
+(macOS) or `~/.local/state/tomino.log` (Linux). `./tomino` can be linked into a folder in your
+PATH, e.g. `ln -s "$PWD/tomino" ~/.local/bin/tomino`.
 
 To remove tomino, delete `~/Applications/tomino.app` and the `tomino` command.
 

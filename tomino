@@ -7,6 +7,9 @@
 #   ln -s "$PWD/tomino" ~/.local/bin/tomino
 #
 # If ./pyenv does not exist yet, it offers to create it (same as bootstrap.sh).
+# tomino runs detached from the terminal (closing it does not stop tomino) and
+# writes its output to a log file; to see it in the terminal, e.g. for debugging:
+#   ./pyenv/bin/python src/main.py [folder]
 
 set -e
 
@@ -45,4 +48,13 @@ if [ ! -x "$PY" ]; then
     }
 fi
 
-exec "$PY" "$ROOT/src/main.py" "$@"
+case "$(uname -s)" in
+    Darwin) LOG="$HOME/Library/Logs/tomino.log" ;;
+    *)      LOG="${XDG_STATE_HOME:-$HOME/.local/state}/tomino.log" ;;
+esac
+mkdir -p "$(dirname "$LOG")"
+
+# detached from the terminal (nohup ignores the hangup sent when the terminal
+# closes, output goes to the log), so tomino keeps running after closing it
+nohup "$PY" "$ROOT/src/main.py" "$@" >>"$LOG" 2>&1 </dev/null &
+echo "tomino started; output in $LOG"

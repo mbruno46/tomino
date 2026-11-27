@@ -20,10 +20,11 @@ There is no test suite, linter, or formatter configured in this repo — don't i
 # one-time environment setup (creates ./pyenv venv and installs requirements.txt)
 sh bootstrap.sh python3
 
-# run the app (repo-root launcher: follows symlinks, offers to create ./pyenv if missing, passes args through)
+# run the app (repo-root launcher: follows symlinks, offers to create ./pyenv if missing, passes args through;
+# starts tomino detached with nohup, output to ~/Library/Logs/tomino.log or ~/.local/state/tomino.log)
 ./tomino
 
-# or directly
+# or directly, in the foreground with output in the terminal (use this when debugging)
 ./pyenv/bin/python src/main.py
 
 # run the app opening a folder directly (any existing directory as first argument)
