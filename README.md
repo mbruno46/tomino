@@ -1,8 +1,6 @@
 # <img src="icons/icon.png" height='48px' style='vertical-align: bottom'> tomino
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Publish](https://github.com/mbruno46/tomino/actions/workflows/release.yml/badge.svg)](https://github.com/mbruno46/tomino/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/mbruno46/tomino)](https://github.com/mbruno46/tomino/releases/latest)
 
 A lightweight and intuitive TeX editor for the everyday physicist. **tomino** is a native
 desktop app built with Python and PyQt6, with a three-panel layout: a file browser and
@@ -31,36 +29,52 @@ Copyright (C) 2023-2026, Mattia Bruno
 
 ## Requirements
 
+ - `python3` (3.9 or newer) and `git`. On macOS, Python can be installed from [python.org](https://www.python.org/downloads/macos/) and git with `xcode-select --install`
  - `latexmk` for the compilation of LaTeX files. Instructions to install it on your system can be found [here](https://mg.readthedocs.io/latexmk.html)
  - `synctex` (bundled with most TeX Live/MiKTeX installs) for double-click navigation between the editor and PDF viewer
 
 ## Installation
 
+tomino is pure Python: it runs directly from its source code, inside its own Python environment.
+
 ### macOS
 
-*Note: the app is free software and not signed for macOS. As a consequence, 
-macOS prevents its installation and execution.
-To use tomino on macOS users should follow the instructions below.*
+Open the Terminal and run
 
-  * Download the lastest `.tar.gz` release from [here](https://github.com/mbruno46/tomino/releases/), unpack it and run the following command
 ```bash
-xattr -dr com.apple.quarantine /path/to/tomino.app
+curl -fsSL https://raw.githubusercontent.com/mbruno46/tomino/release/install-macos.sh | sh
 ```
+
+The installer asks two questions:
+
+1. **Install `tomino.app` in `~/Applications`?** The app contains its own copy of tomino and
+   of its Python environment, and shows up in Spotlight, Launchpad and the Dock. You also choose
+   which branch it follows: `release` (stable, recommended) or `develop` (latest changes).
+2. **Install the `tomino` terminal command?** You choose the folder (default `~/.local/bin`);
+   then `tomino` starts the editor and `tomino path/to/folder` (or `tomino .`) opens a folder directly.
+
+Nothing needs to be downloaded by hand. Running the installer again updates an existing
+installation or switches its branch. When started from the Dock or with the `tomino` command,
+tomino's output (e.g. error messages) is written to `~/Library/Logs/tomino.log`.
+
+The installer can also be run from a downloaded copy of the repository, with `sh install-macos.sh`.
+In that case the `tomino` command can be installed without the app, running tomino from that
+folder (which then must not be moved or deleted).
+
+To remove tomino, delete `~/Applications/tomino.app` and the `tomino` command.
 
 ### Linux
 
-No prebuilt Linux release is published yet (CI currently only builds macOS bundles). To run tomino on Linux, build it from source:
+Run tomino from source:
 
 ```bash
 git clone https://github.com/mbruno46/tomino.git
 cd tomino
 sh bootstrap.sh python3          # creates ./pyenv and installs dependencies
-./pyenv/bin/pyinstaller -y tomino.spec   # optional: builds a standalone bundle in dist/
+./pyenv/bin/python src/main.py   # optionally followed by a folder to open
 ```
 
-Or run it directly without building a bundle:
+### Standalone bundle (optional)
 
-```bash
-./pyenv/bin/python src/main.py
-```
-
+`tomino.spec` builds a self-contained app bundle with [PyInstaller](https://pyinstaller.org),
+for macOS or Linux; see the instructions at the top of that file.

@@ -9,9 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Detect changes to open files made outside tomino: choose to reload the new
   version (cursor position kept) or keep the current one
+- macOS installer (`install-macos.sh`, runnable with `curl ... | sh`): installs
+  `tomino.app` in `~/Applications` following the `release` or `develop` branch,
+  and optionally a `tomino` terminal command
+- `tomino <folder>` / `src/main.py <folder>` opens that folder at startup
 - Settings persistence (per-project `.tomino` config file, font/theme customization)
 - Find/replace in the `Finder` bar (currently only "find" is supported)
 - Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+
+### Removed
+
+- GitHub Actions app builds: tomino is now installed from source (see README)
+- `pyinstaller` from `requirements.txt` (only needed for optional manual builds)
 
 ### Fixed
 

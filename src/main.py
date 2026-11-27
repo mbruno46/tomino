@@ -3,7 +3,7 @@ import os
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMainWindow, QHBoxLayout, QVBoxLayout, QWidget, QFileDialog, QSplitter
-from PyQt6.QtGui import QAction
+from PyQt6.QtGui import QAction, QIcon
 
 import settings
 import style
@@ -198,17 +198,26 @@ class MainWindow(QMainWindow):
         super().close()
 
 app = QApplication(sys.argv)
+# Dock/taskbar icon, also when tomino runs as a plain python process
+_icon = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'icons', 'icon.png')
+if os.path.exists(_icon):
+    app.setWindowIcon(QIcon(_icon))
 # app.setAttribute(Qt.AA_EnableHighDpiScaling, True) # maybe useful for QImage?
 # app.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
 
 debug = 0
+folder = None
 if len(sys.argv)>1:
     if sys.argv[1]=='-d':
         debug = 1
     elif sys.argv[1]=='-d2':
         debug = 2
+    elif os.path.isdir(sys.argv[1]):
+        folder = os.path.abspath(sys.argv[1])  # e.g. `tomino .`
 
 window = MainWindow(debug)
+if folder is not None:
+    window.browser.load(folder)
 window.show()
 
 pid = app.exec()

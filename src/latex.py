@@ -111,7 +111,7 @@ class TexFile:
         toremove = list(self.children.keys())
 
         for i, l in enumerate(open(self.filename,'r').readlines()):
-            if re.match('\s?%', l):
+            if re.match(r'\s?%', l):
                 continue
             fmt = r'\\(\w+)(\[[^\]]*\])?\{([^\}]*)\}'
             patt = re.compile(fmt, re.I|re.U)

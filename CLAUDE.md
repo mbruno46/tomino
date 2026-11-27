@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Center** — `FileEditor` (`src/editor.py`): a tabbed `QPlainTextEdit`-based editor with line numbers, syntax highlighting, and autocomplete, plus a `Finder` (`src/finder.py`) find/replace bar docked below it.
 - **Right** — `Viewer` (`src/viewer.py`): a `QPdfView`-based PDF viewer with zoom/fit controls and a log/error panel that is shown when LaTeX compilation fails.
 
-Only versions v1+ use this Python/PyQt6 stack. Older versions (pre-v1) were a Vue3/Vite/Tauri app (see `.github/workflows/publish.yml`, now dead/superseded by `release.yml`); do not reuse Tauri-era assumptions.
+Only versions v1+ use this Python/PyQt6 stack. Older versions (pre-v1) were a Vue3/Vite/Tauri app; their GitHub releases (v0.x, `.dmg`/`.AppImage`/`.deb`) are the only ones with prebuilt binaries. Do not reuse Tauri-era assumptions.
 
 ## Commands
 
@@ -23,11 +23,17 @@ sh bootstrap.sh python3
 # run the app
 ./pyenv/bin/python src/main.py
 
+# run the app opening a folder directly (any existing directory as first argument)
+./pyenv/bin/python src/main.py path/to/folder
+
 # run the app in debug mode (auto-opens the folder hardcoded in main.py: MainWindow.__init__)
 ./pyenv/bin/python src/main.py -d
 
-# build a standalone app bundle (uses tomino.spec, outputs to dist/ and build/)
-./pyenv/bin/pyinstaller -y tomino.spec
+# macOS install (see "Distribution" below)
+sh install-macos.sh
+
+# optional standalone bundle (pyinstaller is not in requirements.txt)
+./pyenv/bin/python -m pip install pyinstaller && ./pyenv/bin/pyinstaller -y tomino.spec
 ```
 
 `latexmk` must be installed on the system for LaTeX compilation to work (invoked as a subprocess, see `latex.py`).
@@ -82,8 +88,18 @@ sh bootstrap.sh python3
 - Find/replace (`Finder`) currently only supports "find", not "replace".
 - Right-click context menu (Set Main / Preview / Delete / Rename) not implemented; "Set Main" is currently only reachable via double-click in the file browser.
 
-## Packaging notes
+## Distribution
 
-- `tomino.spec` is the PyInstaller spec (bundles `icons/`, `src/latex.*.json`, `src/assets`); it builds a macOS `.app` bundle or Linux bundle depending on `os.uname().sysname`.
-- Releases are built by `.github/workflows/release.yml` on push to the `release` branch (drafts a GitHub release, builds on `macos-latest` and `macos-13` runners only — no Linux CI build currently, despite Linux being a supported install target per README).
-- `VERSION` (plain text, e.g. `v1.0.0-alpha`) is the single source of truth for the version used in both the PyInstaller bundle metadata and the release tag.
+tomino is distributed as source and runs from its own venv; there is no CI build (the GitHub release workflow was removed).
+
+- `install-macos.sh` (repo root, POSIX `sh`, meant to be run as `curl -fsSL https://raw.githubusercontent.com/mbruno46/tomino/release/install-macos.sh | sh`) asks two questions, reading answers from `/dev/tty` so it works when piped (no terminal → every question takes its default):
+  1. install `~/Applications/tomino.app`: a hand-written bundle (`Info.plist`, `icon.icns`, a `Contents/MacOS/tomino` shell launcher logging to `~/Library/Logs/tomino.log`) that contains its own `git clone` of the repo plus `pyenv/` in `Contents/Resources/tomino`, following `release` (default) or `develop`. The bundle is built in a temp dir inside the target folder and only then swapped in; a replaced bundle is moved to `~/.Trash`, never `rm`'d. Re-running offers update (`git pull --ff-only`) / reinstall / skip.
+  2. install a `tomino` command (default `~/.local/bin`): with the app it runs `open -n -a tomino.app --args <absolute folder>` (so it shows as tomino in the Dock; output goes to the log), otherwise it execs the local repo's `pyenv/bin/python src/main.py`.
+- Dock/menu-bar identity: macOS names a process after the bundle whose `Contents/MacOS` holds its executable, so `pyenv/bin/python` shows up as "Python". For framework builds (python.org, Homebrew) the installer copies `<base_prefix>/Resources/Python.app/Contents/MacOS/Python` to `tomino.app/Contents/MacOS/python`, re-signs it ad hoc (`codesign --force --sign -`; the original signature is bound to Python.app and the copy is killed with SIGKILL otherwise), and the launcher runs it with `PYTHONPATH` = the venv's site-packages. Non-framework Pythons fall back to `pyenv/bin/python`. `main.py` also sets `icons/icon.png` as the window icon, so the Dock icon is right even when running as plain Python.
+- `Info.plist` sets `LSRequiresNativeExecution`: without it LaunchServices started the shell launcher under Rosetta on Apple Silicon, and the arm64-only PyQt6 wheels failed to load.
+- Launchers the installer writes contain the marker line `# tomino-launcher (created by install-macos.sh)`; the installer refuses to overwrite a `tomino` file without it. An uninstall option is intentionally not implemented yet.
+- pip is always invoked as `pyenv/bin/python -m pip` (also in `bootstrap.sh`): the venv is moved after creation, which breaks the absolute shebang in `pyenv/bin/pip`.
+- `TOMINO_REPO_URL`, `TOMINO_APPS_DIR`, `TOMINO_BIN_DIR` override the installer's defaults, for testing without touching `~/Applications` or the real bin folder.
+- The README's curl URL points at the `release` branch, so installer changes only reach users once merged into `release`.
+- `tomino.spec` (PyInstaller) is kept for optional manual builds of a self-contained bundle (bundles `icons/`, `src/latex.*.json`, `src/assets`; macOS `.app` or Linux bundle depending on `os.uname().sysname`).
+- `VERSION` (plain text, e.g. `v1.0`) is the single source of truth for the version, used in the installer's `Info.plist` and in the PyInstaller bundle metadata.
