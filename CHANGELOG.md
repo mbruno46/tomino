@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - Closed tabs are now fully released instead of lingering in memory
+- `latexmk`/`synctex` not found when tomino is started from the Dock or Finder (macOS)
 
 
 ## [1.0] - 2026-07-14

@@ -1,5 +1,7 @@
 import sys
 import os
+import shutil
+import subprocess
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMainWindow, QHBoxLayout, QVBoxLayout, QWidget, QFileDialog, QSplitter
@@ -196,6 +198,27 @@ class MainWindow(QMainWindow):
         self.file_editor.close_all()
         self.viewer.close()
         super().close()
+
+def extend_path_from_login_shell():
+    # Apps started from the Dock/Finder (or via `open`) get a minimal PATH
+    # (/usr/bin:/bin:/usr/sbin:/sbin) that misses e.g. /Library/TeX/texbin, so
+    # latexmk/synctex are not found: append the PATH of the user's login shell.
+    if sys.platform != 'darwin' or (shutil.which('latexmk') and shutil.which('synctex')):
+        return
+    try:
+        out = subprocess.run([os.environ.get('SHELL', '/bin/zsh'), '-l', '-c', 'printf "\n__PATH__%s" "$PATH"'],
+                             capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    if '__PATH__' not in out:
+        return
+    paths = os.environ.get('PATH', '').split(os.pathsep)
+    for p in out.rsplit('__PATH__', 1)[1].strip().split(os.pathsep):
+        if p and p not in paths:
+            paths.append(p)
+    os.environ['PATH'] = os.pathsep.join(paths)
+
+extend_path_from_login_shell()
 
 app = QApplication(sys.argv)
 # Dock/taskbar icon, also when tomino runs as a plain python process
