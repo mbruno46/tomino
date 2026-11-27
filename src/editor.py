@@ -1,7 +1,7 @@
 import os
 
-from PyQt6.QtCore import Qt, QRect
-from PyQt6.QtWidgets import QTabWidget, QWidget, QPlainTextEdit
+from PyQt6.QtCore import Qt, QRect, QFileSystemWatcher
+from PyQt6.QtWidgets import QTabWidget, QWidget, QPlainTextEdit, QMessageBox
 from PyQt6.QtGui import QPainter, QColor, QFontMetricsF, QKeyEvent, QTextCursor, QTextDocument
 
 from highligher import Highlighter
@@ -24,7 +24,6 @@ class Editor(QPlainTextEdit):
             self.editor.setViewportMargins(width, 0, 0, 0)
 
             self.editor.updateRequest.connect(self.updateContents) 
-            self.editor.blockCountChanged.connect(lambda x: print('bcc ', x))
 
         def paintEvent(self, event):            
             painter = QPainter(self)
@@ -71,6 +70,10 @@ class Editor(QPlainTextEdit):
             self.setPlainText(f.read())
         self.filename = filename
         self.app = app
+
+        # per-tab watcher; changes are handled by FileEditor.on_disk_change
+        self.watcher = QFileSystemWatcher([filename], self)
+        self.prompting = False
  
         # self.setLineWrapMode(QPlainTextEdit.NoWrap)
         self.setTabStopDistance(QFontMetricsF(self.font()).horizontalAdvance(' ') * 4)
@@ -242,6 +245,7 @@ class FileEditor(QTabWidget):
         if not filename in self.files:
             e = Editor(self, filename, self.app)
             e.modificationChanged.connect(self.text_changed)
+            e.watcher.fileChanged.connect(lambda _, e=e: self.on_disk_change(e))
             self.addTab(e, f'  {os.path.basename(filename)} ')
             self.files.append(filename)
         idx = self.files.index(filename)
@@ -252,9 +256,71 @@ class FileEditor(QTabWidget):
         if idx > -1:
             completer.setEditor(self.widget(idx))
 
+    def on_disk_change(self, e):
+        fn = e.filename
+        if not os.path.exists(fn):
+            return  # deleted: handled by the browser via file_obsolete
+        if fn not in e.watcher.files():
+            e.watcher.addPath(fn)  # atomic replace (write + rename) drops the watch
+        with open(fn, 'r') as f:
+            text = f.read()
+        if text == e.toPlainText() or e.prompting:
+            return  # our own save, or a duplicate notification
+        e.prompting = True
+        self.setCurrentWidget(e)
+        box = QMessageBox(QMessageBox.Icon.Question, 'File changed on disk',
+                          f'{os.path.basename(fn)} was modified outside tomino.', parent=self)
+        switch = box.addButton('Switch to new version', QMessageBox.ButtonRole.AcceptRole)
+        box.addButton('Keep current', QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() == switch:
+            self.reload(e, text)
+        else:
+            e.document().setModified(True)
+            QMessageBox.information(self, 'Keeping current version',
+                                    'Nothing is modified on disk until you save the file.')
+        e.prompting = False
+
+    def reload(self, e, text):
+        c = e.textCursor()
+        line, col = c.blockNumber(), c.positionInBlock()
+        scroll = e.verticalScrollBar().value()
+
+        e.setPlainText(text)
+
+        block = e.document().findBlockByNumber(min(line, e.blockCount() - 1))
+        c = QTextCursor(block)
+        c.movePosition(QTextCursor.MoveOperation.Right, n=min(col, block.length() - 1))
+        e.setTextCursor(c)
+        e.verticalScrollBar().setValue(scroll)
+
+        e.document().setModified(False)
+        idx = self.indexOf(e)
+        self.setTabText(idx, f'  {self.tabText(idx)[2:-1]} ')
+
+    def confirm_unsaved(self):
+        """True if no tab has unsaved changes, or the user chose to save them all."""
+        unsaved = [self.widget(i) for i in range(self.count()) if self.widget(i).document().isModified()]
+        if not unsaved:
+            return True
+        names = '\n'.join(os.path.basename(e.filename) for e in unsaved)
+        ans = QMessageBox.question(self, 'Unsaved changes', f'Save these files before restarting?\n\n{names}',
+                                   QMessageBox.StandardButton.SaveAll | QMessageBox.StandardButton.Cancel)
+        if ans != QMessageBox.StandardButton.SaveAll:
+            return False
+        for e in unsaved:
+            self.setCurrentWidget(e)
+            self.save_file()
+        return True
+
     def close_file(self, idx):
+        w = self.widget(idx)
         self.removeTab(idx)
         self.files.remove(self.files[idx])
+        # disconnect first: destroying the editor may still emit signals
+        w.modificationChanged.disconnect()
+        w.watcher.fileChanged.disconnect()
+        w.deleteLater()
 
     def close_all(self):
         for i in reversed(range(len(self.files))):

@@ -1,9 +1,11 @@
 import sys
 import os
+import shutil
+import subprocess
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMainWindow, QHBoxLayout, QVBoxLayout, QWidget, QFileDialog, QSplitter
-from PyQt6.QtGui import QAction
+from PyQt6.QtGui import QAction, QIcon
 
 import settings
 import style
@@ -13,12 +15,15 @@ from viewer import Viewer
 from browser import Browser
 from latex import Compiler
 from synctex import Synctex
+import updater
 
 menus = {
     "&File": [
         ("&Open folder...", 'Ctrl+O', 'open'),
         ('separator', '', ''),
         ("&Prefs...", 'Ctrl+P', 'settings'),
+        # optional 4th field: menu role (on macOS this one goes to the tomino app menu)
+        ("Check for &updates…", '', 'updater.check', QAction.MenuRole.ApplicationSpecificRole),
         ('separator', '', ''),
         ('&Save', 'Ctrl+S', 'file_editor.save_file'),
         ('&Recompile TeX (weak)', 'Ctrl+R', 'weak'),
@@ -123,12 +128,13 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(main)
 
+        self.updater = updater.Updater(self)
         menubar = self.menuBar()
         menubar.setNativeMenuBar(True)
         for m in menus:
             menu = menubar.addMenu(m)
 
-            for tag, shortcut, func in menus[m]:
+            for tag, shortcut, func, *role in menus[m]:
                 if tag=='separator':
                     menu.addSeparator()
                     continue
@@ -136,6 +142,8 @@ class MainWindow(QMainWindow):
                 action = QAction(tag, self)
                 action.setShortcut(shortcut)
                 action.triggered.connect(get_nested_attr(self, func))
+                if role:
+                    action.setMenuRole(role[0])
                 menu.addAction(action)
 
     def open(self):
@@ -197,21 +205,54 @@ class MainWindow(QMainWindow):
         self.viewer.close()
         super().close()
 
+def extend_path_from_login_shell():
+    # Apps started from the Dock/Finder (or via `open`) get a minimal PATH
+    # (/usr/bin:/bin:/usr/sbin:/sbin) that misses e.g. /Library/TeX/texbin, so
+    # latexmk/synctex are not found: append the PATH of the user's login shell.
+    if sys.platform != 'darwin' or (shutil.which('latexmk') and shutil.which('synctex')):
+        return
+    try:
+        out = subprocess.run([os.environ.get('SHELL', '/bin/zsh'), '-l', '-c', 'printf "\n__PATH__%s" "$PATH"'],
+                             capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    if '__PATH__' not in out:
+        return
+    paths = os.environ.get('PATH', '').split(os.pathsep)
+    for p in out.rsplit('__PATH__', 1)[1].strip().split(os.pathsep):
+        if p and p not in paths:
+            paths.append(p)
+    os.environ['PATH'] = os.pathsep.join(paths)
+
+extend_path_from_login_shell()
+
 app = QApplication(sys.argv)
+# Dock/taskbar icon, also when tomino runs as a plain python process
+_icon = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'icons', 'icon.png')
+if os.path.exists(_icon):
+    app.setWindowIcon(QIcon(_icon))
 # app.setAttribute(Qt.AA_EnableHighDpiScaling, True) # maybe useful for QImage?
 # app.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
 
 debug = 0
+folder = None
 if len(sys.argv)>1:
     if sys.argv[1]=='-d':
         debug = 1
     elif sys.argv[1]=='-d2':
         debug = 2
+    elif os.path.isdir(sys.argv[1]):
+        folder = os.path.abspath(sys.argv[1])  # e.g. `tomino .`
 
 window = MainWindow(debug)
+if folder is not None:
+    window.browser.load(folder)
 window.show()
 
 pid = app.exec()
 # useful to prevent strange seg fault
 window.close()
+if updater.restart_requested:
+    # restart into the updated code, in the same process (keeps Dock identity, log, arguments)
+    os.execv(sys.executable, [sys.executable] + sys.argv)
 sys.exit(pid)

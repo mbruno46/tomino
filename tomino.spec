@@ -1,4 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
+#
+# Optional: build a standalone app bundle by hand (not needed for normal use,
+# see install-macos.sh). pyinstaller is not in requirements.txt:
+#   ./pyenv/bin/python -m pip install pyinstaller
+#   ./pyenv/bin/pyinstaller -y tomino.spec      # output in dist/ and build/
 
 
 a = Analysis(

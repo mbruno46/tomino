@@ -1,0 +1,60 @@
+#!/bin/sh
+# Run tomino from this folder (a clone or download of the repo), with ./pyenv.
+#
+#   ./tomino [folder]
+#
+# It can also be symlinked into a folder in your PATH, e.g.
+#   ln -s "$PWD/tomino" ~/.local/bin/tomino
+#
+# If ./pyenv does not exist yet, it offers to create it (same as bootstrap.sh).
+# tomino runs detached from the terminal (closing it does not stop tomino) and
+# writes its output to a log file; to see it in the terminal, e.g. for debugging:
+#   ./pyenv/bin/python src/main.py [folder]
+
+set -e
+
+# locate the repo folder, following symlinks to this script
+f="$0"
+while [ -L "$f" ]; do
+    l=$(readlink "$f")
+    case "$l" in
+        /*) f="$l" ;;
+        *)  f="$(dirname "$f")/$l" ;;
+    esac
+done
+ROOT="$(cd "$(dirname "$f")" && pwd)"
+PY="$ROOT/pyenv/bin/python"
+
+if [ ! -x "$PY" ]; then
+    echo "tomino: no Python environment in $ROOT/pyenv"
+    if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+        echo "tomino: python3 (3.9 or newer) is needed to create it" >&2
+        exit 1
+    fi
+    answer=n
+    if { : </dev/tty; } 2>/dev/null; then
+        printf 'Create it now (python3 -m venv + pip install -r requirements.txt)? [Y/n] ' >/dev/tty
+        read -r answer </dev/tty || answer=n
+        answer=${answer:-y}
+    fi
+    case "$answer" in
+        [Yy]*) ;;
+        *) echo "tomino: to create it later, run:  cd \"$ROOT\" && sh bootstrap.sh python3" >&2
+           exit 1 ;;
+    esac
+    ( cd "$ROOT" && sh bootstrap.sh python3 ) || {
+        echo "tomino: creating the Python environment failed" >&2
+        exit 1
+    }
+fi
+
+case "$(uname -s)" in
+    Darwin) LOG="$HOME/Library/Logs/tomino.log" ;;
+    *)      LOG="${XDG_STATE_HOME:-$HOME/.local/state}/tomino.log" ;;
+esac
+mkdir -p "$(dirname "$LOG")"
+
+# detached from the terminal (nohup ignores the hangup sent when the terminal
+# closes, output goes to the log), so tomino keeps running after closing it
+nohup "$PY" "$ROOT/src/main.py" "$@" >>"$LOG" 2>&1 </dev/null &
+echo "tomino started; output in $LOG"
