@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Settings persistence (per-project `.tomino` config file, font/theme customization)
+- Find/replace in the `Finder` bar (currently only "find" is supported)
+- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+
+
+## [1.1] - 2026-11-27
+
+### Added
+
+- "Check for updates…" (in the tomino menu on macOS, under File elsewhere): updates
+  tomino with `git pull` and restarts it
 - Detect changes to open files made outside tomino: choose to reload the new
   version (cursor position kept) or keep the current one
 - macOS installer (`install-macos.sh`, runnable with `curl ... | sh`): installs
@@ -14,10 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and optionally a `tomino` terminal command
 - `tomino <folder>` / `src/main.py <folder>` opens that folder at startup
 - `./tomino` launcher in the repository, to run tomino from a downloaded copy
-  (creates the Python environment on first use)
-- Settings persistence (per-project `.tomino` config file, font/theme customization)
-- Find/replace in the `Finder` bar (currently only "find" is supported)
-- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+  (creates the Python environment on first use, runs detached from the terminal)
 
 ### Removed
 
@@ -28,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Closed tabs are now fully released instead of lingering in memory
 - `latexmk`/`synctex` not found when tomino is started from the Dock or Finder (macOS)
+- PDF not shown after a compile error in a previous run (e.g. duplicate bibtex
+  entries), although latexmk had nothing left to do
 
 
 ## [1.0] - 2026-07-14
