@@ -61,18 +61,22 @@ The installer can also be run from a downloaded copy of the repository, with `sh
 In that case the `tomino` command can be installed without the app, running tomino from that
 folder (which then must not be moved or deleted).
 
-To remove tomino, delete `~/Applications/tomino.app` and the `tomino` command.
-
-### Linux
-
-Run tomino from source:
+### Running from a copy of the repository (macOS and Linux)
 
 ```bash
 git clone https://github.com/mbruno46/tomino.git
 cd tomino
-sh bootstrap.sh python3          # creates ./pyenv and installs dependencies
-./pyenv/bin/python src/main.py   # optionally followed by a folder to open
+./tomino                         # optionally followed by a folder to open
 ```
+
+On first use `./tomino` offers to create the Python environment (`./pyenv`). It can be linked
+into a folder in your PATH, e.g. `ln -s "$PWD/tomino" ~/.local/bin/tomino`.
+
+To remove tomino, delete `~/Applications/tomino.app` and the `tomino` command.
+
+### Linux
+
+Run tomino from a copy of the repository, as described above.
 
 ### Standalone bundle (optional)
 

@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `tomino.app` in `~/Applications` following the `release` or `develop` branch,
   and optionally a `tomino` terminal command
 - `tomino <folder>` / `src/main.py <folder>` opens that folder at startup
+- `./tomino` launcher in the repository, to run tomino from a downloaded copy
+  (creates the Python environment on first use)
 - Settings persistence (per-project `.tomino` config file, font/theme customization)
 - Find/replace in the `Finder` bar (currently only "find" is supported)
 - Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
