@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Find/replace in the `Finder` bar (currently only "find" is supported)
 - Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
 
+### Fixed
+
+- `\%` no longer highlighted as a comment
+
 
 ## [1.1] - 2026-11-27
 

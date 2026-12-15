@@ -19,7 +19,8 @@ class Highlighter(QSyntaxHighlighter):
             self.formats[tag] = format(theme[tag])
 
     def highlightBlock(self, text):
-        re = QRegularExpression(r"(\\[a-zA-Z]+)(\[.*?\])?(\{.*?\})?")
+        # commands: \name, or an escaped special char (\% \& \$ \# \_ \{ \} \\)
+        re = QRegularExpression(r"(\\(?:[a-zA-Z]+|[%&$#_{}\\]))(\[.*?\])?(\{.*?\})?")
         m = re.globalMatch(text)
         while m.hasNext():
             n = m.next()
@@ -29,19 +30,12 @@ class Highlighter(QSyntaxHighlighter):
                 self.setFormat(index+e, length-2*e, self.formats[c])
                 index += length
 
-        re = QRegularExpression("(%.*)")
-        m = re.globalMatch(text) 
-        while m.hasNext():
-            n = m.next()
-            index = n.capturedStart()
-            length = len(n.captured(1))
-            self.setFormat(index, length, self.formats["comment"])
-
-        # index = re.indexIn(text)
-        # while index >= 0:
-        #     length = len(re.cap(1))
-        #     self.setFormat(index, length, self.formats["comment"])
-        #     index = re.indexIn(text, index + length)
+        # comment: a % preceded by an even number (incl. zero) of backslashes;
+        # \% is an escaped percent sign, \\% is a line break followed by a comment
+        re = QRegularExpression(r"(?<!\\)(?:\\\\)*(%.*)")
+        n = re.match(text)
+        if n.hasMatch():
+            self.setFormat(n.capturedStart(1), n.capturedLength(1), self.formats["comment"])
 
 class ErrorHighligther(QSyntaxHighlighter):
     def __init__(self, parent: QTextDocument) -> None:
