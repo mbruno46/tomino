@@ -44,7 +44,7 @@ sh install-macos.sh
 
 ### latexdb helper script
 
-`./latexdb` (repo root, standalone script — not part of `src/`) inspects/edits the LaTeX keyword JSON databases in `src/` (`-t {math,cmds}` to view, `-a <word>` to add a new keyword). Note it currently only knows about `files = ['math','cmds']`, not `envs`.
+`./latexdb` (repo root, standalone script — not part of `src/`) inspects/edits the LaTeX keyword JSON databases in `src/` (`-t {math,cmds,envs}` to view, `-a <word>` to add a new keyword). `-i [PKG ...]` (`--import-cwl`) downloads TeXstudio completion word lists (`texstudio-org/texstudio/completion/<pkg>.cwl`, default: tex, amsmath, amsfonts — the packages every document can be assumed to have; others such as amssymb, mathtools, bm are deliberately left out until package-aware autocomplete exists, see `ROADMAP.md`) and appends the missing math-mode commands (`#m`, skipping hidden `S`/rare `*` entries, arguments stripped) to `latex.math.json` and math environments to `latex.envs.json`. Re-running it is idempotent; run it with extra package names to extend the database. The JSON files are committed (not fetched at install time) and reviewed by hand.
 
 ## Architecture
 
@@ -57,7 +57,7 @@ sh install-macos.sh
 
 ### Autocomplete (`src/autocompleter.py`)
 
-- Keyword lists for math symbols/commands/environments are static JSON files at `src/latex.{math,cmds,envs}.json`, loaded once at import time.
+- Keyword lists for math symbols/commands/environments are static JSON files at `src/latex.{math,cmds,envs}.json`, loaded once at import time. `AutoCompleter` sorts them case-insensitively and sets `CaseInsensitivelySortedModel` on the basic and `begin` completers so `QCompleter` uses binary search (the dynamic completers stay unsorted).
 - `AutoCompleter` (constructed once as `editor.completer`, shared across all open tabs) dispatches to per-command-type `QCompleter` subclasses (`AutoCompleterBasic` for generic `\cmd`, `AutoCompleterEnvironments` for `\begin{...}` snippets, `AutoCompleterGeneric` for `\input`/`\bibliography`/`\includegraphics`, `AutoCompleterRef`/`AutoCompleterCite` for cross-references) based on regex-matching the command name before the cursor.
 - `ref` and `cite` are dynamic `AutoCompleterMultiple` registries keyed by source filename, kept in sync by `TexFile`/`BibFile` as documents are parsed/edited so that label/citation suggestions update live as files change elsewhere in the project.
 - Completers holding project-specific keywords set the class flag `dynamic = True` (`AutoCompleterGeneric`, `AutoCompleterMultiple`); `AutoCompleter.reset()` clears every completer with that flag, so new dynamic completers must set it rather than being listed by hand.
@@ -94,7 +94,7 @@ sh install-macos.sh
 - `Editor.mouseDoubleClickEvent` (`src/editor.py`) computes the 1-indexed line/column under the cursor and calls `MainWindow.sync_to_pdf`; `PDFViewer.mouseDoubleClickEvent` (`src/viewer.py`) computes the clicked page/point (accounting for `pageSpacing()` and the current `zoomFactor()`) and calls `MainWindow.sync_to_source`. Both widgets reach `MainWindow` via a plain `app` reference threaded through their constructors, matching the convention `Browser`/`FileBrowserTree`/`TOC` already use for cross-panel navigation (direct `self.app.xxx` calls, not Qt signals).
 - `MainWindow.main_tex_file` remains the single source of truth for the PDF path (`self.main_tex_file.replace('.tex', '.pdf')`), consistent with how `recompile` derives it.
 
-## Known gaps (see `src/todo` and `CHANGELOG.md` `[Unreleased]`)
+## Known gaps (see `src/todo` and `ROADMAP.md`; `CHANGELOG.md` only records changes that were made)
 
 - No settings persistence (per-project `.tomino` config file, font/theme customization) yet — `SettingsWindow` is a placeholder.
 - Find/replace (`Finder`) currently only supports "find", not "replace".

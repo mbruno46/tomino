@@ -7,13 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Settings persistence (per-project `.tomino` config file, font/theme customization)
-- Find/replace in the `Finder` bar (currently only "find" is supported)
-- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+- More math commands (e.g. `\varepsilon`) and environments (e.g. `align`) in autocomplete,
+  imported from TeXstudio's completion lists with `./latexdb --import-cwl`
 
 ### Fixed
 
 - `\%` no longer highlighted as a comment
+- Greek letters, arrows and basic relations missing from autocomplete
 
 
 ## [1.1] - 2026-11-27

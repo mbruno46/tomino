@@ -1,15 +1,23 @@
 #!/usr/bin/python3
 
-import json
+import json, os, re, urllib.request
 from argparse import ArgumentParser
 
 files = ['math','cmds','envs']
 
+# TeXstudio completion word lists (one per package), used by --import-cwl
+CWL_URL = 'https://raw.githubusercontent.com/texstudio-org/texstudio/master/completion/{}.cwl'
+# default: only what every document has (LaTeX core, amsmath, amsfonts)
+CWL_DEFAULT = ['tex', 'amsmath', 'amsfonts']
+
 parser = ArgumentParser()
 parser.add_argument('-t','--type',default='math',type=str,choices=files)
 parser.add_argument('-a','--add',default='none',type=str)
+parser.add_argument('-i','--import-cwl',nargs='*',metavar='PKG',
+                    help=f'import math commands and math environments from TeXstudio cwl files '
+                         f'(default packages: {" ".join(CWL_DEFAULT)})')
 
-root = f'./src/latex.'
+root = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'src', 'latex.')
 args = parser.parse_args()
 
 data = {}
@@ -17,16 +25,54 @@ for _f in files:
     with open(f'{root}{_f}.json','r') as f:
         data[_f] = json.load(f)
 
-d = data[args.type]
-if args.add == 'none':
+def save(_f):
+    with open(f'{root}{_f}.json','w') as f:
+        f.write(json.dumps(data[_f], indent=2) + '\n')
+
+def parse_cwl(text, math_envs_only=False):
+    """returns (math commands, math environments) from a cwl file.
+    Only entries classified as math mode (#m) are kept; hidden (S) and
+    rarely-used (*) entries are skipped. Arguments are stripped: \\frac{num}{den} -> \\frac"""
+    cmds, envs = set(), set()
+    block = False
+    for line in text.splitlines():
+        if line.startswith(('#keyvals', '#ifOption')):
+            block = True
+        elif line.startswith(('#endkeyvals', '#endif')):
+            block = False
+        if block or not line.startswith('\\'):
+            continue
+        cmd, _, cls = line.partition('#')
+        if '*' in cls or 'S' in cls:
+            continue
+        env = re.match(r'\\begin\{([A-Za-z*]+)\}', cmd)
+        if env:
+            if 'math' in cls or 'm' in cls.split(',')[0] or math_envs_only:
+                envs.add(env.group(1))
+        elif not cmd.startswith('\\end') and 'm' in cls:
+            cmds.add(re.match(r'\\([A-Za-z]+|.)', cmd).group(0))
+    return cmds, envs
+
+if args.import_cwl is not None:
+    new = {'math': set(), 'envs': set()}
+    for pkg in (args.import_cwl or CWL_DEFAULT):
+        with urllib.request.urlopen(CWL_URL.format(pkg), timeout=20) as r:
+            cmds, envs = parse_cwl(r.read().decode(), math_envs_only=pkg in ('amsmath', 'mathtools'))
+        print(f'{pkg}: {len(cmds)} math commands, {len(envs)} environments')
+        new['math'] |= cmds
+        new['envs'] |= envs
+    known = set(data['math']) | set(data['cmds'])
+    for _f, words in [('math', new['math'] - known), ('envs', new['envs'] - set(data['envs']))]:
+        data[_f] += sorted(words, key=str.lower)
+        save(_f)
+        print(f'added {len(words)} entries to latex.{_f}.json (now {len(data[_f])})')
+elif args.add == 'none':
     print(args.type)
-    print(d)
+    print(data[args.type])
 else:
+    d = data[args.type]
     if not args.add in d:
         x = input(f'{args.add} not present. Are you sure you want to add it (y/n)?').lower().strip()
         if x=='y':
             d.append(args.add)
-            with open(f'{root}{args.type}.json','w') as f:
-                f.write(json.dumps(d))
-
-
+            save(args.type)

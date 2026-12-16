@@ -181,9 +181,13 @@ cite = AutoCompleterCite()
 
 class AutoCompleter:
     def __init__(self):
-        self.basic_completer = AutoCompleterBasic(math + cmds)
+        # static keyword lists are sorted so that QCompleter can use binary search
+        self.basic_completer = AutoCompleterBasic(sorted(set(math + cmds), key=str.lower))
+        self.basic_completer.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
+        environments = AutoCompleterEnvironments(sorted(set(envs), key=str.lower))
+        environments.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
         self.completers = {
-            'begin': AutoCompleterEnvironments(envs),
+            'begin': environments,
             'input': input,
             'bibliography': bibliography,
             'includegraphics': includegraphics,
