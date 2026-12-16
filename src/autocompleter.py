@@ -173,6 +173,10 @@ class AutoCompleterCite(AutoCompleterMultiple):
         new_text = choice.split(' [')[0] + "}"
         self.insert_completion(new_text, 0)
 
+# characters after '\' before the basic completer pops up (\be yes, \b no);
+# the \begin{, \ref{, ... completers pop up right after the brace
+MIN_PREFIX = 2
+
 input = AutoCompleterGeneric([])
 bibliography = AutoCompleterGeneric([])
 includegraphics = AutoCompleterGeneric([])
@@ -250,6 +254,9 @@ class AutoCompleter:
                     break
 
             _completer = self.basic_completer if _completer is None else _completer
+            # short commands like \mu are faster to type than to pick from the popup
+            if _completer is self.basic_completer and len(word) - 1 < MIN_PREFIX:
+                return
         else:
             return
 

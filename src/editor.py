@@ -104,7 +104,14 @@ class Editor(QPlainTextEdit):
             return
         
         super().keyPressEvent(event)
-        completer.check_and_launch()
+        # only typing (or deleting) text opens the completer; navigation keys
+        # (arrows, Home/End, ...) and shortcuts close it, bare modifiers leave it alone
+        text = event.text()
+        if (text and text.isprintable()) or event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
+            completer.check_and_launch()
+        elif event.key() not in (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt,
+                                 Qt.Key.Key_Meta, Qt.Key.Key_AltGr, Qt.Key.Key_CapsLock):
+            completer.closeAll()
 
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.indent_newline()
