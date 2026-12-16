@@ -48,7 +48,7 @@ sh install-macos.sh
 
 - `-l` lists packages, `-t PKG` shows one (the user file if it exists, as tomino loads it), `-a PKG KEY WORD` adds one entry.
 - `-i PKG [PKG ...]` downloads TeXstudio completion word lists (`texstudio-org/texstudio/completion/<pkg>.cwl`; falls back to `curl` when Python's own HTTPS fails, e.g. python.org builds without certificates) and merges the missing entries: `\begin{env}` → `environments`, `#m` → `math`, everything else → `text`; skipped: hidden `S`, rare `*`, context-restricted `/...` (e.g. siunitx units), `@` commands, `#keyvals`/`#ifOption` blocks. It only adds, never removes, so hand-made entries survive and re-running is idempotent.
-- Built-in packages are tex, amsmath, amsfonts (the ones every document can be assumed to have). They are curated by hand and content-wise predate the per-package layout: do not blindly `-i --builtin tex`, which would add hundreds of plain-TeX text commands. Other packages (amssymb, mathtools, physics, ...) are deliberately left out until the settings pane lets users enable them, see `ROADMAP.md`. The JSON files are committed, not fetched at install time.
+- Built-in packages are tex, amsmath, amsfonts (the ones every document can be assumed to have). They are curated by hand and content-wise predate the per-package layout: do not blindly `--builtin -i tex` (note: `--builtin` must come before `-i`, which takes all following words as package names), which would add hundreds of plain-TeX text commands. Other packages (amssymb, mathtools, physics, ...) are deliberately left out until the settings pane lets users enable them, see `ROADMAP.md`. The JSON files are committed, not fetched at install time.
 
 ## Architecture
 
@@ -100,11 +100,9 @@ sh install-macos.sh
 - `Editor.mouseDoubleClickEvent` (`src/editor.py`) computes the 1-indexed line/column under the cursor and calls `MainWindow.sync_to_pdf`; `PDFViewer.mouseDoubleClickEvent` (`src/viewer.py`) computes the clicked page/point (accounting for `pageSpacing()` and the current `zoomFactor()`) and calls `MainWindow.sync_to_source`. Both widgets reach `MainWindow` via a plain `app` reference threaded through their constructors, matching the convention `Browser`/`FileBrowserTree`/`TOC` already use for cross-panel navigation (direct `self.app.xxx` calls, not Qt signals).
 - `MainWindow.main_tex_file` remains the single source of truth for the PDF path (`self.main_tex_file.replace('.tex', '.pdf')`), consistent with how `recompile` derives it.
 
-## Known gaps (see `src/todo` and `ROADMAP.md`; `CHANGELOG.md` only records changes that were made)
+## Roadmap and changelog
 
-- No settings persistence (per-project `.tomino` config file, font/theme customization) yet — `SettingsWindow` is a placeholder.
-- Find/replace (`Finder`) currently only supports "find", not "replace".
-- Right-click context menu (Set Main / Preview / Delete / Rename) not implemented; "Set Main" is currently only reachable via double-click in the file browser.
+Planned features and known gaps are in `ROADMAP.md` (the single place for them, don't repeat them here); `CHANGELOG.md` only records changes that were made, with an `[Unreleased]` section on `develop`.
 
 ## Distribution
 
@@ -122,3 +120,12 @@ tomino is distributed as source and runs from its own venv; there is no CI build
 - The README's curl URL points at the `release` branch, so installer changes only reach users once merged into `release`.
 - `tomino.spec` (PyInstaller) is kept for optional manual builds of a self-contained bundle (bundles `icons/`, `src/packages`, `src/assets`; macOS `.app` or Linux bundle depending on `os.uname().sysname`).
 - `VERSION` (plain text, e.g. `v1.0`) is the single source of truth for the version, used in the installer's `Info.plist` and in the PyInstaller bundle metadata.
+
+### Releasing
+
+1. On `develop`: bump `VERSION`, turn `CHANGELOG.md` `[Unreleased]` into `[X.Y] - <date>` (leaving an empty `[Unreleased]` above), commit `vX.Y`.
+2. On `release`: `git merge --no-ff develop -m "Merge branch 'develop' into release (vX.Y)"`, then an annotated tag `vX.Y` on that merge commit.
+3. The user pushes `develop`, `release` and the tag (the agent never pushes).
+4. GitHub release from the tag (`gh release create`, only with the user's go-ahead), notes = the changelog section; GitHub attaches the source zip/tarball. A downloaded zip is not a git checkout: `./tomino` works, "Check for updates…" does not (it needs git).
+
+The old Tauri-era `main` branch is kept for history; `release` is the default branch.

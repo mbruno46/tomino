@@ -4,7 +4,8 @@ Planned features, not yet implemented. Changes that have been made are
 recorded in [CHANGELOG.md](CHANGELOG.md).
 
 - Find/replace in the `Finder` bar (currently only "find" is supported)
-- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename);
+  "Set Main" is currently only possible by double-clicking a `.tex` file
 - Tab jumps to the next empty pair of braces after an autocompleted command, e.g. from
   the numerator to the denominator of `\frac{}{}`
 
@@ -16,6 +17,7 @@ A settings pane whose choices survive updates and reinstalls.
   (`$XDG_CONFIG_HOME/tomino` if set), on macOS and Linux; never inside the repo, so
   `git pull` and the installer leave it alone
 - Font and theme customization
+- Changes take effect immediately, without restarting tomino
 - Per-project `.tomino` file for project-specific options (e.g. the main file)
 
 ### Suggestions
