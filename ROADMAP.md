@@ -5,9 +5,8 @@ recorded in [CHANGELOG.md](CHANGELOG.md).
 
 - Find/replace in the `Finder` bar (currently only "find" is supported)
 - Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
-- Autocomplete with argument placeholders for math commands too: `\frac` completes to
-  `\frac{}{}` with the cursor in the first pair of braces (text commands such as
-  `\section{}` already do this)
+- Tab jumps to the next empty pair of braces after an autocompleted command, e.g. from
+  the numerator to the denominator of `\frac{}{}`
 
 ## Settings
 

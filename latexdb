@@ -2,7 +2,7 @@
 """Manage tomino's autocomplete packages.
 
 Each package is a JSON file <pkg>.json with three lists:
-  math          math-mode commands, bare names            (\\alpha, \\frac)
+  math          math-mode commands, bare and with arguments (\\alpha, \\frac, \\frac{}{})
   text          other commands, arguments as {} and []    (\\section{}, \\usepackage[]{})
   environments  names used after \\begin{                  (align, pmatrix)
 
@@ -79,8 +79,11 @@ def arguments(s):
 def parse_cwl(text):
     """sorts the lines of a cwl file into math / text / environments.
     Skipped: hidden (S) and rarely-used (*) entries, entries valid only inside another
-    command or environment (/...), \\end{...}, internal @ commands, keyvals and option blocks."""
+    command or environment (/...), \\end{...}, internal @ commands, keyvals and option blocks.
+    Math commands get their bare name plus one entry per argument shape (\\frac, \\frac{}{}),
+    except delimiter commands (class K or M: \\left, \\big, ...), whose ( and [ are not arguments."""
     d = {k: set() for k in KEYS}
+    variants, delimiters = {}, set()
     block = False
     for line in text.splitlines():
         if line.startswith(('#keyvals', '#ifOption')):
@@ -100,10 +103,18 @@ def parse_cwl(text):
         name = re.match(r'\\[A-Za-z]+\*?|\\.', cmd).group(0)
         if name == '\\end':
             continue
+        args = arguments(cmd[len(name):])
         if 'm' in cls:
             d['math'].add(name.rstrip('*'))
+            if 'K' in cls or 'M' in cls:
+                delimiters.add(name)
+            if args:
+                variants.setdefault(name.rstrip('*'), set()).add(name + args)
         else:
-            d['text'].add(name + arguments(cmd[len(name):]))
+            d['text'].add(name + args)
+    for name, v in variants.items():
+        if name not in delimiters:
+            d['math'] |= v
     return {k: sorted(v, key=str.lower) for k, v in d.items()}
 
 
