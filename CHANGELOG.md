@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - More math commands (e.g. `\varepsilon`) and environments (e.g. `align`) in autocomplete,
   imported from TeXstudio's completion lists with `./latexdb --import-cwl`
+- Autocomplete lists split per LaTeX package (`src/packages/`); `./latexdb -i <pkg>` adds
+  a package for the current user in `~/.local/share/tomino/packages/`
 
 ### Fixed
 

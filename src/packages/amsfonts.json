@@ -1,0 +1,33 @@
+{
+  "math": [
+    "\\Box",
+    "\\dasharrow",
+    "\\dashleftarrow",
+    "\\dashrightarrow",
+    "\\Diamond",
+    "\\Join",
+    "\\leadsto",
+    "\\lhd",
+    "\\llcorner",
+    "\\lozenge",
+    "\\lrcorner",
+    "\\mathbb",
+    "\\mathfrak",
+    "\\mho",
+    "\\rhd",
+    "\\rightsquigarrow",
+    "\\sqsubset",
+    "\\sqsupset",
+    "\\square",
+    "\\trianglelefteq",
+    "\\trianglerighteq",
+    "\\ulcorner",
+    "\\unlhd",
+    "\\unrhd",
+    "\\urcorner",
+    "\\vartriangleleft",
+    "\\vartriangleright"
+  ],
+  "text": [],
+  "environments": []
+}
