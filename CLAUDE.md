@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **tomino** is a lightweight, desktop TeX/LaTeX editor for physicists, built with Python and PyQt6. The UI is a single `QMainWindow` split into three vertical panels:
 
-- **Left** — `Browser` (`src/browser.py`): a toggleable side panel with a vertical toolbar switching between a file-system tree (`FileBrowserTree`) and a table of contents (`TOC`) generated from the parsed LaTeX document.
+- **Left** — `Browser` (`src/browser.py`): a toggleable side panel with a vertical toolbar switching between a file-system tree (`FileBrowserTree`) and a table of contents (`TOC`) generated from the parsed LaTeX document. The panel is shown/hidden with Cmd/Ctrl+B or by clicking the active toolbar icon (clicking any icon while hidden shows it on that tab); both go through `MainWindow.toggle_browser_visibility`, and `ToolBar.highlight()` highlights the active icon only while the panel is shown. Visibility checks use `isHidden()`, not `isVisible()` (false for every widget before the window is shown).
 - **Center** — `FileEditor` (`src/editor.py`): a tabbed `QPlainTextEdit`-based editor with line numbers, syntax highlighting, and autocomplete, plus a `Finder` (`src/finder.py`) find/replace bar docked below it.
 - **Right** — `Viewer` (`src/viewer.py`): a `QPdfView`-based PDF viewer with zoom/fit controls and a log/error panel that is shown when LaTeX compilation fails.
 

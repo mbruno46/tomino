@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   a package for the current user in `~/.local/share/tomino/packages/`
 - Math commands are also suggested with their arguments, e.g. `\frac{}{}` next to `\frac`,
   with the cursor placed in the first pair of braces
+- Clicking the active side bar icon shows/hides the side bar, like Cmd/Ctrl+B
 
 ### Fixed
 
