@@ -226,7 +226,10 @@ class AutoCompleter:
             'input': input,
             'bibliography': bibliography,
             'includegraphics': includegraphics,
+            # commands taking a label / a bibliography key (several triggers can share a completer)
             'ref': ref,
+            'eqref': ref,
+            'pageref': ref,
             'cite': cite,
         }
         self.trigger_patterns = {

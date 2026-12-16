@@ -344,7 +344,7 @@
     "\\item",
     "\\label{}",
     "\\ref{}",
-    "\\pageref",
+    "\\pageref{}",
     "\\footnote{}",
     "\\bibliography{}",
     "\\bibliographystyle{}",
