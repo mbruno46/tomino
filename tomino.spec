@@ -10,7 +10,7 @@ a = Analysis(
     ['src/main.py'],
     pathex=[],
     binaries=[],
-    datas=[('icons','icons'),('src/latex.*.json','.'),('src/assets','assets')],
+    datas=[('icons','icons'),('src/packages','packages'),('src/assets','assets')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

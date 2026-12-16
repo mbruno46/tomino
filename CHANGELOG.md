@@ -5,11 +5,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+
+## [1.2] - 2026-12-16
+
 ### Added
 
-- Settings persistence (per-project `.tomino` config file, font/theme customization)
-- Find/replace in the `Finder` bar (currently only "find" is supported)
-- Right-click context menu in the file browser (Set Main / Preview / Delete / Rename)
+- Many more autocomplete suggestions: the math commands and environments of LaTeX,
+  amsmath and amsfonts (e.g. `\varepsilon`, `\iint`, `\mathbb`, `align`, `pmatrix`)
+  and text commands such as `\eqref{}`
+- Math commands are also suggested with their arguments, e.g. `\frac{}{}` next to `\frac`,
+  with the cursor placed in the first pair of braces
+- Label suggestions also after `\eqref{` and `\pageref{`
+- Suggestions for other LaTeX packages can be added with `./latexdb -i <package>`
+  (see README)
+- Clicking the active side bar icon shows/hides the side bar, like Cmd/Ctrl+B
+
+### Changed
+
+- The autocomplete popup appears from the second character after `\` (e.g. `\be`)
+  and only while typing; arrow keys and shortcuts close it
+
+### Fixed
+
+- `\%` no longer highlighted as a comment
+- Greek letters, arrows and basic relations missing from autocomplete
 
 
 ## [1.1] - 2026-11-27

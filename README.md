@@ -79,6 +79,23 @@ PATH, e.g. `ln -s "$PWD/tomino" ~/.local/bin/tomino`.
 
 To remove tomino, delete `~/Applications/tomino.app` and the `tomino` command.
 
+### Autocomplete packages
+
+tomino suggests the commands of LaTeX itself, amsmath and amsfonts. Suggestions for other
+packages can be added with `latexdb`, from a copy of the repository:
+
+```bash
+./latexdb -i amssymb             # add the commands and environments of amssymb
+./latexdb -l                     # list the available packages
+./latexdb -t amssymb             # show what a package suggests
+./latexdb -a mymacros math '\Tr' # add your own command (math, text or environments)
+```
+
+The lists are downloaded from [TeXstudio](https://github.com/texstudio-org/texstudio/tree/master/completion)
+(the package name must match one of its `.cwl` files) and saved in
+`~/.local/share/tomino/packages/`. They are loaded when tomino starts. To remove a package,
+delete its file from that folder.
+
 ### Linux
 
 Run tomino from a copy of the repository, as described above.

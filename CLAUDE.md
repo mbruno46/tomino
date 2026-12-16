@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **tomino** is a lightweight, desktop TeX/LaTeX editor for physicists, built with Python and PyQt6. The UI is a single `QMainWindow` split into three vertical panels:
 
-- **Left** — `Browser` (`src/browser.py`): a toggleable side panel with a vertical toolbar switching between a file-system tree (`FileBrowserTree`) and a table of contents (`TOC`) generated from the parsed LaTeX document.
+- **Left** — `Browser` (`src/browser.py`): a toggleable side panel with a vertical toolbar switching between a file-system tree (`FileBrowserTree`) and a table of contents (`TOC`) generated from the parsed LaTeX document. The panel is shown/hidden with Cmd/Ctrl+B or by clicking the active toolbar icon (clicking any icon while hidden shows it on that tab); both go through `MainWindow.toggle_browser_visibility`, and `ToolBar.highlight()` highlights the active icon only while the panel is shown. Visibility checks use `isHidden()`, not `isVisible()` (false for every widget before the window is shown).
 - **Center** — `FileEditor` (`src/editor.py`): a tabbed `QPlainTextEdit`-based editor with line numbers, syntax highlighting, and autocomplete, plus a `Finder` (`src/finder.py`) find/replace bar docked below it.
 - **Right** — `Viewer` (`src/viewer.py`): a `QPdfView`-based PDF viewer with zoom/fit controls and a log/error panel that is shown when LaTeX compilation fails.
 
@@ -44,7 +44,11 @@ sh install-macos.sh
 
 ### latexdb helper script
 
-`./latexdb` (repo root, standalone script — not part of `src/`) inspects/edits the LaTeX keyword JSON databases in `src/` (`-t {math,cmds}` to view, `-a <word>` to add a new keyword). Note it currently only knows about `files = ['math','cmds']`, not `envs`.
+`./latexdb` (repo root, standalone stdlib-only script, `#!/usr/bin/env python3` — not part of `src/`) manages the autocomplete packages: one JSON file per LaTeX package with three lists, `math` (bare name plus one entry per argument shape: `\alpha`, `\frac`, `\frac{}{}`, `\sqrt[]{}`; delimiter commands, TeXstudio class `K`/`M` such as `\left`/`\big`, only bare), `text` (arguments as empty `{}`/`[]`, `\section{}`, `\usepackage[]{}`) and `environments` (names after `\begin{`). By default it works on the user packages in `~/.local/share/tomino/packages` (`$XDG_DATA_HOME`); `--builtin` switches to the committed `src/packages`.
+
+- `-l` lists packages, `-t PKG` shows one (the user file if it exists, as tomino loads it), `-a PKG KEY WORD` adds one entry.
+- `-i PKG [PKG ...]` downloads TeXstudio completion word lists (`texstudio-org/texstudio/completion/<pkg>.cwl`; falls back to `curl` when Python's own HTTPS fails, e.g. python.org builds without certificates) and merges the missing entries: `\begin{env}` → `environments`, `#m` → `math`, everything else → `text`; skipped: hidden `S`, rare `*`, context-restricted `/...` (e.g. siunitx units), `@` commands, `#keyvals`/`#ifOption` blocks. It only adds, never removes, so hand-made entries survive and re-running is idempotent.
+- Built-in packages are tex, amsmath, amsfonts (the ones every document can be assumed to have). They are curated by hand and content-wise predate the per-package layout: do not blindly `--builtin -i tex` (note: `--builtin` must come before `-i`, which takes all following words as package names), which would add hundreds of plain-TeX text commands. Other packages (amssymb, mathtools, physics, ...) are deliberately left out until the settings pane lets users enable them, see `ROADMAP.md`. The JSON files are committed, not fetched at install time.
 
 ## Architecture
 
@@ -57,8 +61,10 @@ sh install-macos.sh
 
 ### Autocomplete (`src/autocompleter.py`)
 
-- Keyword lists for math symbols/commands/environments are static JSON files at `src/latex.{math,cmds,envs}.json`, loaded once at import time.
-- `AutoCompleter` (constructed once as `editor.completer`, shared across all open tabs) dispatches to per-command-type `QCompleter` subclasses (`AutoCompleterBasic` for generic `\cmd`, `AutoCompleterEnvironments` for `\begin{...}` snippets, `AutoCompleterGeneric` for `\input`/`\bibliography`/`\includegraphics`, `AutoCompleterRef`/`AutoCompleterCite` for cross-references) based on regex-matching the command name before the cursor.
+- Keyword lists come from per-package JSON files (see latexdb above): `load_packages(names)` looks up `<name>.json` in `USER_DIR` (`~/.local/share/tomino/packages`) first, then `BUILTIN_DIR` (`src/packages`), and returns the three lists merged over packages but kept separate (`AutoCompleter.keywords`); `math` + `text` are combined only when fed to the basic completer (no math-mode detection yet), `environments` go to the `\begin{` one. `enabled_packages()` = `DEFAULT_PACKAGES` (tex, amsmath, amsfonts) + every user package, until the settings pane stores a selection; `AutoCompleter.load_packages()` (re)loads them, at startup and later on "Apply". The lists are sorted case-insensitively and the two completers use `CaseInsensitivelySortedModel` so `QCompleter` does binary search (the dynamic completers stay unsorted).
+- `AutoCompleterBasic.onActivated` puts the cursor in the first empty `{}`/`[]`/`()` of the choice (`\section{|}`, `\usepackage[|]{}`, `\SI{|}{}`); bare entries (`\frac`) leave the cursor after them. The bare form sorts first, so `\fr` + Enter gives `\frac`; typing `\frac{` narrows the popup to `\frac{}{}`.
+- `AutoCompleter` (constructed once as `editor.completer`, shared across all open tabs) dispatches to per-command-type `QCompleter` subclasses (`AutoCompleterBasic` for generic `\cmd`, `AutoCompleterEnvironments` for `\begin{...}` snippets, `AutoCompleterGeneric` for `\input`/`\bibliography`/`\includegraphics`, `AutoCompleterRef`/`AutoCompleterCite` for cross-references) based on regex-matching the command name before the cursor. Each key of `self.completers` is a trigger (`\key{` or `\key[...]{`); several keys can share one completer (`ref`, `eqref`, `pageref` → `ref`), so a new command taking a label or citation key is one dict entry.
+- When it pops up: `Editor.keyPressEvent` calls `check_and_launch()` only for keys that type printable text or Backspace/Delete; other keys (arrows, Home/End, shortcuts) call `closeAll()`, bare modifiers do nothing. The basic completer additionally waits for `MIN_PREFIX` (= 2) characters after `\` (`\be` pops up, `\b` does not); the `\begin{`/`\ref{`/`\cite{`/... completers pop up right after the brace.
 - `ref` and `cite` are dynamic `AutoCompleterMultiple` registries keyed by source filename, kept in sync by `TexFile`/`BibFile` as documents are parsed/edited so that label/citation suggestions update live as files change elsewhere in the project.
 - Completers holding project-specific keywords set the class flag `dynamic = True` (`AutoCompleterGeneric`, `AutoCompleterMultiple`); `AutoCompleter.reset()` clears every completer with that flag, so new dynamic completers must set it rather than being listed by hand.
 - Autocomplete keyword updates for files (input/bibliography/includegraphics completions) are driven by `FileBrowserTree`'s `QFileSystemModel` row insert/remove signals in `browser.py`, not by the editor itself.
@@ -94,11 +100,9 @@ sh install-macos.sh
 - `Editor.mouseDoubleClickEvent` (`src/editor.py`) computes the 1-indexed line/column under the cursor and calls `MainWindow.sync_to_pdf`; `PDFViewer.mouseDoubleClickEvent` (`src/viewer.py`) computes the clicked page/point (accounting for `pageSpacing()` and the current `zoomFactor()`) and calls `MainWindow.sync_to_source`. Both widgets reach `MainWindow` via a plain `app` reference threaded through their constructors, matching the convention `Browser`/`FileBrowserTree`/`TOC` already use for cross-panel navigation (direct `self.app.xxx` calls, not Qt signals).
 - `MainWindow.main_tex_file` remains the single source of truth for the PDF path (`self.main_tex_file.replace('.tex', '.pdf')`), consistent with how `recompile` derives it.
 
-## Known gaps (see `src/todo` and `CHANGELOG.md` `[Unreleased]`)
+## Roadmap and changelog
 
-- No settings persistence (per-project `.tomino` config file, font/theme customization) yet — `SettingsWindow` is a placeholder.
-- Find/replace (`Finder`) currently only supports "find", not "replace".
-- Right-click context menu (Set Main / Preview / Delete / Rename) not implemented; "Set Main" is currently only reachable via double-click in the file browser.
+Planned features and known gaps are in `ROADMAP.md` (the single place for them, don't repeat them here); `CHANGELOG.md` only records changes that were made, with an `[Unreleased]` section on `develop`.
 
 ## Distribution
 
@@ -114,5 +118,14 @@ tomino is distributed as source and runs from its own venv; there is no CI build
 - pip is always invoked as `pyenv/bin/python -m pip` (also in `bootstrap.sh`): the venv is moved after creation, which breaks the absolute shebang in `pyenv/bin/pip`.
 - `TOMINO_REPO_URL`, `TOMINO_APPS_DIR`, `TOMINO_BIN_DIR` override the installer's defaults, for testing without touching `~/Applications` or the real bin folder.
 - The README's curl URL points at the `release` branch, so installer changes only reach users once merged into `release`.
-- `tomino.spec` (PyInstaller) is kept for optional manual builds of a self-contained bundle (bundles `icons/`, `src/latex.*.json`, `src/assets`; macOS `.app` or Linux bundle depending on `os.uname().sysname`).
+- `tomino.spec` (PyInstaller) is kept for optional manual builds of a self-contained bundle (bundles `icons/`, `src/packages`, `src/assets`; macOS `.app` or Linux bundle depending on `os.uname().sysname`).
 - `VERSION` (plain text, e.g. `v1.0`) is the single source of truth for the version, used in the installer's `Info.plist` and in the PyInstaller bundle metadata.
+
+### Releasing
+
+1. On `develop`: bump `VERSION`, turn `CHANGELOG.md` `[Unreleased]` into `[X.Y] - <date>` (leaving an empty `[Unreleased]` above), commit `vX.Y`.
+2. On `release`: `git merge --no-ff develop -m "Merge branch 'develop' into release (vX.Y)"`, then an annotated tag `vX.Y` on that merge commit.
+3. The user pushes `develop`, `release` and the tag (the agent never pushes).
+4. GitHub release from the tag (`gh release create`, only with the user's go-ahead), notes = the changelog section; GitHub attaches the source zip/tarball. A downloaded zip is not a git checkout: `./tomino` works, "Check for updates…" does not (it needs git).
+
+The old Tauri-era `main` branch is kept for history; `release` is the default branch.

@@ -172,21 +172,36 @@ class Browser(QWidget):
             
 
         def trigger(self, action):
-            self.actions[self.active].setChecked(False)
-            self.actions[self.active].setIcon(self.icons[self.active][0])
-
+            # click on the active icon: hide the panel; on any icon while hidden: show it
             idx = self.actions.index(action)
-            self.parent.browser.setCurrentIndex(idx)
-            self.active = idx
+            shown = not self.parent.vpanel.isHidden()
+            if shown and idx == self.active:
+                self.parent.app.toggle_browser_visibility()      # hide
+            else:
+                self.select(idx)
+                if not shown:
+                    self.parent.app.toggle_browser_visibility()  # show
+            self.highlight()
 
-            action.setChecked(True)
-            action.setIcon(self.icons[idx][1])            
+        def select(self, idx):
+            self.active = idx
+            self.parent.browser.setCurrentIndex(idx)
+
+        def highlight(self):
+            # the active icon is highlighted only while the panel is shown
+            shown = not self.parent.vpanel.isHidden()
+            for i, a in enumerate(self.actions):
+                on = shown and i == self.active
+                a.setChecked(on)
+                a.setIcon(self.icons[i][1 if on else 0])
 
         def switch_tab(self, idx):
-            self.trigger(self.actions[idx])
+            self.select(idx)
+            self.highlight()
 
     def __init__(self, app):
         super().__init__(app)
+        self.app = app
         self.setLayout(QHBoxLayout())
         self.layout().setSpacing(0)
         self.layout().setContentsMargins(0,0,0,0)
@@ -219,9 +234,10 @@ class Browser(QWidget):
         self.toolbar.switch_tab(0)
     
     def toggle_visibility(self, width):
-        w = self.toolbar.width() if self.vpanel.isVisible() else width
-        self.vpanel.setVisible(not self.vpanel.isVisible())
+        w = self.toolbar.width() if not self.vpanel.isHidden() else width
+        self.vpanel.setVisible(self.vpanel.isHidden())
         self.setFixedWidth(w)
+        self.toolbar.highlight()
     
     def load(self, path):
         self.file_browser.load(path)

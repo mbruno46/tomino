@@ -1,32 +1,172 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
+"""Manage tomino's autocomplete packages.
 
-import json
-from argparse import ArgumentParser
+Each package is a JSON file <pkg>.json with three lists:
+  math          math-mode commands, bare and with arguments (\\alpha, \\frac, \\frac{}{})
+  text          other commands, arguments as {} and []    (\\section{}, \\usepackage[]{})
+  environments  names used after \\begin{                  (align, pmatrix)
 
-files = ['math','cmds','envs']
+Built-in packages live in src/packages (committed, reviewed by hand; use --builtin);
+user packages live in ~/.local/share/tomino/packages ($XDG_DATA_HOME/tomino/packages)
+and take precedence over a built-in package with the same name.
 
-parser = ArgumentParser()
-parser.add_argument('-t','--type',default='math',type=str,choices=files)
-parser.add_argument('-a','--add',default='none',type=str)
+  latexdb -l                                 list packages
+  latexdb -t PKG                             show the entries of a package
+  latexdb -i PKG [PKG ...]                   import packages from TeXstudio's completion lists
+  latexdb -a PKG {math,text,environments} WORD   add one entry by hand
+"""
 
-root = f'./src/latex.'
+import json, os, re, subprocess, sys, urllib.request
+from argparse import ArgumentParser, RawDescriptionHelpFormatter
+
+BUILTIN_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'src', 'packages')
+USER_DIR = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'),
+                        'tomino', 'packages')
+KEYS = ['math', 'text', 'environments']
+
+# TeXstudio completion word lists, one per package
+CWL_URL = 'https://raw.githubusercontent.com/texstudio-org/texstudio/master/completion/{}.cwl'
+
+
+def fetch(url):
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            return r.read().decode()
+    except urllib.error.HTTPError:
+        raise
+    except Exception:
+        # e.g. python.org builds without their certificates installed: use curl instead
+        r = subprocess.run(['curl', '-fsSL', '--max-time', '20', url], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr.strip())
+        return r.stdout
+
+def path(pkg, folder):
+    return os.path.join(folder, f'{pkg}.json')
+
+def load(pkg, folder):
+    p = path(pkg, folder)
+    if not os.path.isfile(p):
+        return {k: [] for k in KEYS}
+    with open(p) as f:
+        d = json.load(f)
+    return {k: d.get(k, []) for k in KEYS}
+
+def save(pkg, folder, d):
+    os.makedirs(folder, exist_ok=True)
+    with open(path(pkg, folder), 'w') as f:
+        f.write(json.dumps(d, indent=2) + '\n')
+
+def merge(d, new):
+    """appends the entries of new that are missing in d; returns how many were added"""
+    n = 0
+    for k in KEYS:
+        missing = sorted(set(new[k]) - set(d[k]), key=str.lower)
+        d[k] += missing
+        n += len(missing)
+    return n
+
+def arguments(s):
+    """'[options]{name}(x)' -> '[]{}()': keeps the shape of the arguments, drops their content"""
+    out = ''
+    while True:
+        m = re.match(r'\{[^{}]*\}|\[[^\[\]]*\]|\([^()]*\)', s)
+        if not m:
+            return out
+        out += m.group(0)[0] + m.group(0)[-1]
+        s = s[m.end():]
+
+def parse_cwl(text):
+    """sorts the lines of a cwl file into math / text / environments.
+    Skipped: hidden (S) and rarely-used (*) entries, entries valid only inside another
+    command or environment (/...), \\end{...}, internal @ commands, keyvals and option blocks.
+    Math commands get their bare name plus one entry per argument shape (\\frac, \\frac{}{}),
+    except delimiter commands (class K or M: \\left, \\big, ...), whose ( and [ are not arguments."""
+    d = {k: set() for k in KEYS}
+    variants, delimiters = {}, set()
+    block = False
+    for line in text.splitlines():
+        if line.startswith(('#keyvals', '#ifOption')):
+            block = True
+        elif line.startswith(('#endkeyvals', '#endif')):
+            block = False
+        if block or not line.startswith('\\'):
+            continue
+        cmd, _, cls = line.partition('#')
+        cls = cls.split('%')[0]
+        if '*' in cls or 'S' in cls or '/' in cls or '@' in cmd:
+            continue
+        env = re.match(r'\\begin\{([A-Za-z*]+)\}', cmd)
+        if env:
+            d['environments'].add(env.group(1))
+            continue
+        name = re.match(r'\\[A-Za-z]+\*?|\\.', cmd).group(0)
+        if name == '\\end':
+            continue
+        args = arguments(cmd[len(name):])
+        if 'm' in cls:
+            d['math'].add(name.rstrip('*'))
+            if 'K' in cls or 'M' in cls:
+                delimiters.add(name)
+            if args:
+                variants.setdefault(name.rstrip('*'), set()).add(name + args)
+        else:
+            d['text'].add(name + args)
+    for name, v in variants.items():
+        if name not in delimiters:
+            d['math'] |= v
+    return {k: sorted(v, key=str.lower) for k, v in d.items()}
+
+
+parser = ArgumentParser(description=__doc__, formatter_class=RawDescriptionHelpFormatter)
+group = parser.add_mutually_exclusive_group(required=True)
+group.add_argument('-l', '--list', action='store_true', help='list built-in and user packages')
+group.add_argument('-t', '--show', metavar='PKG', help='show the entries of a package')
+group.add_argument('-i', '--import-cwl', nargs='+', metavar='PKG',
+                   help='import packages from TeXstudio completion lists (adds missing entries)')
+group.add_argument('-a', '--add', nargs=3, metavar=('PKG', 'KEY', 'WORD'),
+                   help=f'add WORD to the list KEY ({", ".join(KEYS)}) of a package')
+parser.add_argument('--builtin', action='store_true',
+                    help='work on the built-in packages in src/packages instead of the user ones')
 args = parser.parse_args()
 
-data = {}
-for _f in files:
-    with open(f'{root}{_f}.json','r') as f:
-        data[_f] = json.load(f)
+folder = BUILTIN_DIR if args.builtin else USER_DIR
 
-d = data[args.type]
-if args.add == 'none':
-    print(args.type)
-    print(d)
-else:
-    if not args.add in d:
-        x = input(f'{args.add} not present. Are you sure you want to add it (y/n)?').lower().strip()
-        if x=='y':
-            d.append(args.add)
-            with open(f'{root}{args.type}.json','w') as f:
-                f.write(json.dumps(d))
+if args.list:
+    for name, f in [('built-in', BUILTIN_DIR), ('user', USER_DIR)]:
+        pkgs = sorted(p[:-5] for p in os.listdir(f) if p.endswith('.json')) if os.path.isdir(f) else []
+        print(f'{name} ({f}): {" ".join(pkgs) or "-"}')
 
+elif args.show:
+    # without --builtin show what tomino loads: the user package if it exists
+    f = folder if args.builtin or os.path.isfile(path(args.show, USER_DIR)) else BUILTIN_DIR
+    if not os.path.isfile(path(args.show, f)):
+        sys.exit(f'package {args.show} not found')
+    print(path(args.show, f))
+    for k, v in load(args.show, f).items():
+        print(f'{k} ({len(v)}): {" ".join(v)}')
 
+elif args.import_cwl:
+    for pkg in args.import_cwl:
+        try:
+            new = parse_cwl(fetch(CWL_URL.format(pkg)))
+        except Exception as e:
+            print(f'{pkg}: download failed ({e})', file=sys.stderr)
+            continue
+        d = load(pkg, folder)
+        n = merge(d, new)
+        save(pkg, folder, d)
+        print(f'{pkg}: added {n} entries to {path(pkg, folder)} '
+              f'({", ".join(f"{k} {len(d[k])}" for k in KEYS)})')
+
+elif args.add:
+    pkg, key, word = args.add
+    if key not in KEYS:
+        sys.exit(f'KEY must be one of {", ".join(KEYS)}')
+    d = load(pkg, folder)
+    if word in d[key]:
+        print(f'{word} already in {pkg} ({key})')
+    else:
+        d[key].append(word)
+        save(pkg, folder, d)
+        print(f'added {word} to {path(pkg, folder)} ({key})')

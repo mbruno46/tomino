@@ -2,10 +2,44 @@ from PyQt6.QtWidgets import QCompleter
 from PyQt6.QtCore import Qt, QRegularExpression
 from PyQt6.QtGui import QTextCursor, QFontMetrics
 
-import json, os
-for _f in ['math', 'cmds', 'envs']:
-    with open(f'{os.path.dirname(__file__)}/latex.{_f}.json','r') as f:
-        globals()[_f] = json.load(f)
+import json, os, re
+
+# autocomplete packages (see latexdb): built-in ones are committed in src/packages,
+# user ones are imported with `latexdb -i` and take precedence over a built-in one
+BUILTIN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'packages')
+USER_DIR = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'),
+                        'tomino', 'packages')
+# what every document can be assumed to have
+DEFAULT_PACKAGES = ['tex', 'amsmath', 'amsfonts']
+
+def enabled_packages():
+    # until the settings pane exists: the defaults plus every user package
+    user = sorted(f[:-5] for f in os.listdir(USER_DIR) if f.endswith('.json')) if os.path.isdir(USER_DIR) else []
+    return DEFAULT_PACKAGES + [p for p in user if p not in DEFAULT_PACKAGES]
+
+KEYS = ['math', 'text', 'environments']
+
+def load_packages(names):
+    """returns {'math': [...], 'text': [...], 'environments': [...]}, merged over the
+    packages and sorted case-insensitively"""
+    keywords = {k: set() for k in KEYS}
+    for name in names:
+        for folder in (USER_DIR, BUILTIN_DIR):
+            path = os.path.join(folder, f'{name}.json')
+            if os.path.isfile(path):
+                break
+        else:
+            print(f'autocomplete: package {name} not found')
+            continue
+        try:
+            with open(path) as f:
+                d = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f'autocomplete: cannot read {path}: {e}')
+            continue
+        for k in KEYS:
+            keywords[k].update(d.get(k, []))
+    return {k: sorted(v, key=str.lower) for k, v in keywords.items()}
 
 
 class Base(QCompleter):
@@ -94,12 +128,9 @@ class Base(QCompleter):
 class AutoCompleterBasic(Base):
     def onActivated(self, choice):
         word = self.completionPrefix()
-        if choice.endswith('[]{}'):
-            shift_backward = 3
-        elif choice.endswith('{}'):
-            shift_backward = 1
-        else:
-            shift_backward = 0
+        # cursor inside the first empty pair: \section{|}, \usepackage[|]{}, \SI{|}{}
+        m = re.search(r'\{\}|\[\]|\(\)', choice)
+        shift_backward = len(choice) - m.start() - 1 if m else 0
         new_text = choice[len(word):]
         self.insert_completion(new_text, shift_backward)
 
@@ -173,6 +204,10 @@ class AutoCompleterCite(AutoCompleterMultiple):
         new_text = choice.split(' [')[0] + "}"
         self.insert_completion(new_text, 0)
 
+# characters after '\' before the basic completer pops up (\be yes, \b no);
+# the \begin{, \ref{, ... completers pop up right after the brace
+MIN_PREFIX = 2
+
 input = AutoCompleterGeneric([])
 bibliography = AutoCompleterGeneric([])
 includegraphics = AutoCompleterGeneric([])
@@ -181,13 +216,20 @@ cite = AutoCompleterCite()
 
 class AutoCompleter:
     def __init__(self):
-        self.basic_completer = AutoCompleterBasic(math + cmds)
+        # package keyword lists are sorted so that QCompleter can use binary search
+        self.basic_completer = AutoCompleterBasic([])
+        self.basic_completer.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
+        environments = AutoCompleterEnvironments([])
+        environments.setModelSorting(QCompleter.ModelSorting.CaseInsensitivelySortedModel)
         self.completers = {
-            'begin': AutoCompleterEnvironments(envs),
+            'begin': environments,
             'input': input,
             'bibliography': bibliography,
             'includegraphics': includegraphics,
+            # commands taking a label / a bibliography key (several triggers can share a completer)
             'ref': ref,
+            'eqref': ref,
+            'pageref': ref,
             'cite': cite,
         }
         self.trigger_patterns = {
@@ -197,6 +239,16 @@ class AutoCompleter:
         # in case basic_completer has inserted text, e.g. \begin{}
         # then a new completer should be fired
         self.basic_completer.activated.connect(self.check_and_launch)
+        self.load_packages()
+
+    def load_packages(self, names=None):
+        """(re)loads the package keyword lists, e.g. after the settings change"""
+        self.keywords = load_packages(names or enabled_packages())
+        # math and text commands are kept apart, but offered together until the
+        # editor knows whether the cursor is in math mode
+        commands = sorted(set(self.keywords['math'] + self.keywords['text']), key=str.lower)
+        self.basic_completer.model().setStringList(commands)
+        self.completers['begin'].model().setStringList(self.keywords['environments'])
 
     def isVisible(self):
         if self.basic_completer.isVisible():
@@ -246,6 +298,9 @@ class AutoCompleter:
                     break
 
             _completer = self.basic_completer if _completer is None else _completer
+            # short commands like \mu are faster to type than to pick from the popup
+            if _completer is self.basic_completer and len(word) - 1 < MIN_PREFIX:
+                return
         else:
             return
 
