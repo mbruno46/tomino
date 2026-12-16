@@ -5,15 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+
+## [1.2] - 2026-12-16
+
 ### Added
 
-- More math commands (e.g. `\varepsilon`) and environments (e.g. `align`) in autocomplete,
-  imported from TeXstudio's completion lists with `./latexdb --import-cwl`
-- Autocomplete lists split per LaTeX package (`src/packages/`); `./latexdb -i <pkg>` adds
-  a package for the current user in `~/.local/share/tomino/packages/`
+- Many more autocomplete suggestions: the math commands and environments of LaTeX,
+  amsmath and amsfonts (e.g. `\varepsilon`, `\iint`, `\mathbb`, `align`, `pmatrix`)
+  and text commands such as `\eqref{}`
 - Math commands are also suggested with their arguments, e.g. `\frac{}{}` next to `\frac`,
   with the cursor placed in the first pair of braces
+- Label suggestions also after `\eqref{` and `\pageref{`
+- Suggestions for other LaTeX packages can be added with `./latexdb -i <package>`
+  (see README)
 - Clicking the active side bar icon shows/hides the side bar, like Cmd/Ctrl+B
+
+### Changed
+
+- The autocomplete popup appears from the second character after `\` (e.g. `\be`)
+  and only while typing; arrow keys and shortcuts close it
 
 ### Fixed
 
